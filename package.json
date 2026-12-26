@@ -1,0 +1,22 @@
+{
+  "name": "sky-magic-match",
+  "private": true,
+  "version": "1.0.0",
+  "description": "天空魔法球賽：極速魔掃 (Sky Magic FC) - Local Vite + TypeScript Development Environment",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/three": "^0.186.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.6"
+  }
+}

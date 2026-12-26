@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>天空魔法球賽：極速魔掃</title>
+  <link rel="icon" type="image/png" href="/assets/crests/crest_ignis.png">
+  <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <canvas id="swipe-shoot-canvas"></canvas>
+
+  <!-- Screen-space FX -->
+  <div id="fx-layer">
+    <div id="fx-speedlines"></div>
+    <div id="fx-raindrops"></div>
+    <div id="fx-frost"></div>
+    <div id="fx-thorn-warn"></div>
+    <div id="fx-lightning"></div>
+    <div id="fc-goal-wipe">
+      <div class="wipe-stripe s1"></div>
+      <div class="wipe-stripe s2"></div>
+    </div>
+    <div id="fc-goal-broadcast">
+      <div class="goal-card-left">
+        <div id="goal-card-crest"></div>
+        <div id="goal-card-role">STRIKER - #1</div>
+        <div id="goal-card-ovr">OVR 88</div>
+      </div>
+      <div class="goal-card-right">
+        <div class="goal-banner-top">
+          <span id="goal-house-tag">IGNIS</span>
+          <span id="goal-shot-tag">POWER SHOT</span>
+        </div>
+        <div id="goal-big-word">GOAL!</div>
+        <div id="goal-scoreline">IGN 10 - 0 AQU</div>
+      </div>
+    </div>
+    <div id="fx-goal-banner">
+      <div id="fx-goal-title">GOAL! +10</div>
+      <div id="fx-goal-sub">精彩射門得分！</div>
+    </div>
+  </div>
+
+  <!-- Reticle & Power Shot Charge -->
+  <div id="reticle-wrap">
+    <div id="reticle-ring"><div id="reticle-dot"></div></div>
+    <div id="charge-bar-wrap"><div id="charge-bar-fill"></div></div>
+    <div id="charge-label">蓄力射門</div>
+  </div>
+
+  <!-- In-Game FC Mobile HUD -->
+  <div id="hud-layer">
+    <!-- Minimalist Training Mode Top HUD -->
+    <div id="training-topbar">
+      <button id="btn-training-home">← 返回主頁</button>
+    </div>
+    <div id="training-stats-capsule">
+      <div class="train-stat">
+        <span class="train-stat-lbl">ATTEMPTS <span class="zh">嘗試次數</span></span>
+        <span class="train-stat-val" id="training-attempts-count">0</span>
+      </div>
+      <div class="train-divider"></div>
+      <div class="train-stat">
+        <span class="train-stat-lbl">POINTS <span class="zh">得分</span></span>
+        <span class="train-stat-val gold" id="training-points-count">0</span>
+      </div>
+    </div>
+
+    <!-- Top-Left FC Broadcast Scoreboard -->
+    <div id="fc-scoreboard">
+      <div class="fc-score-bar" id="fc-score-bar">
+        <div class="fc-crest-shield" id="crest-home"></div>
+        <div class="fc-team-tag" id="tag-home"><span class="fc-swatch" id="swatch-home"></span><span id="abbr-home">IGN</span></div>
+        <div class="fc-score-nums"><span id="score-home">0</span><span>-</span><span id="score-away">0</span></div>
+        <div class="fc-team-tag" id="tag-away"><span id="abbr-away">AQU</span><span class="fc-swatch" id="swatch-away"></span></div>
+        <div class="fc-crest-shield" id="crest-away"></div>
+      </div>
+      <div class="fc-stamina-bar-row" id="hud-stamina-row">
+        <span class="fc-player-name-tag" id="hud-role">前鋒 #10</span>
+        <span class="fc-bolt-icon">⚡</span>
+        <div class="fc-stamina-wrap"><div class="fc-stamina-fill" id="hud-stamina"></div></div>
+        <span class="fc-stamina-pct" id="hud-stamina-pct">100%</span>
+      </div>
+      <div class="fc-meta-row">
+        <span id="hud-weather">☀️ 晴天</span>
+        <span>•</span>
+        <span id="hud-speed">0 km/h</span>
+      </div>
+    </div>
+
+    <!-- Top-Center Live Commentary Capsule + Scenario Objective Pill -->
+    <div id="top-center-stack">
+      <div id="commentary-bar">【實時旁述】歡迎收看《天空魔法球賽：極速魔掃》現場直播！</div>
+      <div id="hud-scenario-pill">
+        <span id="hud-scenario-timer">⏱ 02:30</span>
+        <span id="hud-scenario-obj">⭐ 傳奇劇本：逆轉獲勝</span>
+      </div>
+    </div>
+
+    <!-- Top-Right Unified Camera 1-4 Capsule, Audio/Home Icons & Amber Alert Banner -->
+    <div id="top-right-stack">
+      <div id="top-right-controls">
+        <div class="cam-group" id="cam-switcher">
+          <button class="cam-btn active" data-cam="1" title="CAM 1（第三人稱追尾）"><span>CAM 1</span><span class="cam-sub">(追尾)</span></button>
+          <button class="cam-btn" data-cam="2" title="CAM 2（FC 經典 TV 轉播）"><span>CAM 2</span><span class="cam-sub">(TV)</span></button>
+          <button class="cam-btn" data-cam="3" title="CAM 3（高空戰術）"><span>CAM 3</span><span class="cam-sub">(戰術)</span></button>
+          <button class="cam-btn" data-cam="4" title="CAM 4（動態電影追蹤）"><span>CAM 4</span><span class="cam-sub">(電影)</span></button>
+        </div>
+        <button class="util-btn" id="btn-menu-return" title="返回主頁大廳">⚙️</button>
+      </div>
+      <div id="sprite-alert">⚠️ 對手追星手正在追擊星輝球！</div>
+    </div>
+
+    <!-- Bottom-Center Tactical Radar -->
+    <div id="tactical-dock">
+      <div id="tactical-ticker">隊友正在前場拉開空檔</div>
+      <canvas id="radar-canvas" width="240" height="126"></canvas>
+    </div>
+
+    <!-- Bottom-Left 360 Floating Joystick -->
+    <div id="joystick-zone">
+      <div id="joystick-base">
+        <span class="joy-arrow up">▲</span>
+        <span class="joy-arrow down">▼</span>
+        <span class="joy-arrow left">◀</span>
+        <span class="joy-arrow right">▶</span>
+        <div id="joystick-knob"></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right FC Mobile Curved Glass Action Cluster -->
+    <div id="action-cluster">
+      <div id="skill-popup-toast">
+        <span id="skill-popup-icon">⚡</span>
+        <div>
+          <div id="skill-popup-zh">空中瞬移變向</div>
+          <div id="skill-popup-en">LANE CHANGE</div>
+        </div>
+      </div>
+      <button id="btn-role-switch">切換追星手</button>
+      <button class="fc-action-btn" id="btn-act-hover"></button>
+      <button class="fc-action-btn" id="btn-act-sprint"></button>
+      <button class="fc-action-btn" id="btn-act-pass"></button>
+      <div id="shoot-gesture-guide">
+        <div class="shoot-guide-ring"></div>
+        <div class="shoot-guide-pill power">>>> POWER SHOT</div>
+        <div class="shoot-guide-pill finesse">↓ FINESSE</div>
+      </div>
+      <button class="fc-action-btn" id="btn-act-shoot"></button>
+    </div>
+
+    <div id="swipe-hint-overlay" title="點擊關閉提示">
+      <div class="swipe-hint-anim">
+        <svg viewBox="0 0 68 52" fill="none">
+          <path class="swipe-hint-path" d="M8 44 Q 24 8, 58 12" stroke="url(#swipeHintGrad)" stroke-width="4" stroke-linecap="round"/>
+          <polygon points="62,12 52,7 54,17" fill="#ffe066"/>
+          <defs>
+            <linearGradient id="swipeHintGrad" x1="8" y1="44" x2="60" y2="12" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#00e5ff"/>
+              <stop offset="100%" stop-color="#ffd447"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div class="swipe-hint-copy">
+        <div class="swipe-hint-title">✨ 螢幕手勢畫線射門（iPad 專屬）</div>
+        <div class="swipe-hint-desc">持球時在球場中央至上方空白處直接劃線即可射門！劃出弧線＝3D 香蕉球／急墜搓射，快速長直線＝POWER SHOT！</div>
+        <div class="swipe-hint-sub">拉回起點鬆手即可取消射門 • 點擊此處關閉</div>
+      </div>
+    </div>
+
+    <button id="btn-catch-sprite">✨ 抓取星輝球 (+150)</button>
+  </div>
+
+  <!-- Penalty Shootout HUD -->
+  <div id="penalty-hud">
+    <div id="penalty-banner">
+      <div id="penalty-title">十二碼決勝戰 — 第 1 輪（進攻）</div>
+      <div id="penalty-dots">IGN: ○○○○○ &nbsp;|&nbsp; AQR: ○○○○○</div>
+    </div>
+    <div id="penalty-controls"></div>
+  </div>
+
+  <!-- ==================== 1. OPENING LOADING SCREEN ==================== -->
+  <div id="loading-overlay" role="button" tabindex="0" aria-label="進入 SKY MAGIC FC">
+    <div class="loading-top-tag">SKY MAGIC ARENA • LIVE BROADCAST EDITION</div>
+
+    <div class="loading-center">
+      <div class="fc-emblem-stage">
+        <div class="fc-emblem-shield">
+          <svg class="fc-emblem-crest" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M32 4L56 14V32C56 46 45 55 32 60C19 55 8 46 8 32V14L32 4Z" fill="url(#crestGrad)" stroke="#FFE680" stroke-width="3"/>
+            <path d="M22 36L32 16L42 36H35L32 46L29 36H22Z" fill="#00E5FF"/>
+            <circle cx="32" cy="28" r="5" fill="#FFF7C2"/>
+            <defs>
+              <linearGradient id="crestGrad" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#1E4B9E"/>
+                <stop offset="1" stop-color="#091533"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="fc-emblem-title">SKY MAGIC FC</div>
+          <div class="fc-emblem-sub">天空魔法球賽・極速魔掃</div>
+        </div>
+        <div class="loading-sprite-orbit">
+          <div class="loading-sprite-orb"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="loading-bottom">
+      <div id="loading-tip">💡 比賽小貼士：向右滑動射門掣可觸發 Power Shot 大力抽射</div>
+      <div class="loading-bar-row">
+        <div class="loading-track"><div id="loading-fill"></div></div>
+        <div id="loading-pct">0%</div>
+      </div>
+      <div id="loading-tap-prompt">✨ 點擊任意位置進入遊戲 ✨</div>
+    </div>
+  </div>
+
+  <!-- Global Lobby Toast -->
+  <div id="lobby-toast">✓ 設定已套用並保存</div>
+
+  <!-- ==================== 2. HOME LOBBY (REF 1) ==================== -->
+  <div id="lobby-overlay">
+    <!-- Top Status Bar -->
+    <div id="lobby-topbar">
+      <div class="lobby-top-left">
+        <div class="lobby-profile-pill">
+          <div id="lobby-house-crest"></div>
+          <div class="lobby-profile-meta">
+            <div class="lobby-profile-name-row">
+              <span class="lobby-player-tag" id="lobby-player-name">ACE_RIDER</span>
+              <span class="lobby-player-lv">LV.25</span>
+            </div>
+            <div class="lobby-exp-row">
+              <span class="lobby-exp-lbl">EXP</span>
+              <div class="lobby-exp-track"><div class="lobby-exp-fill"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="lobby-currency-row">
+          <span class="currency-pill gold" id="lobby-galleons" title="賽事與挑戰獎勵：金幣">🪙 12,500 金幣</span>
+          <span class="currency-pill cyan" id="lobby-starlight-pts" title="比賽與練習可獲得魔力點數">✨ 600 魔力</span>
+          <span class="currency-pill">⚡ 100/100</span>
+        </div>
+      </div>
+
+      <div class="lobby-top-actions">
+        <button class="lobby-icon-btn" id="btn-lobby-sfx" title="音效開關">🔊</button>
+        <button class="lobby-icon-btn" id="btn-lobby-settings" title="遊戲設定">⚙️</button>
+        <div class="lobby-top-ovr-shield" title="球隊綜合評分">
+          <span class="lbl">OVR</span>
+          <span class="num" id="lobby-ovr-num">92</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Lobby Middle Area -->
+    <div class="lobby-body">
+      <!-- Left Vertical Shortcut Rail -->
+      <div class="lobby-left-rail">
+        <button class="rail-btn" id="rail-club"><span class="ico">👔</span><span>俱樂部</span></button>
+        <button class="rail-btn" id="rail-brooms"><span class="ico">🧹</span><span>魔掃工坊</span></button>
+        <button class="rail-btn" id="rail-house"><span class="ico">🛡️</span><span>學院</span></button>
+        <button class="rail-btn" id="rail-controls"><span class="ico">🎮</span><span>操作指南</span></button>
+        <button class="rail-btn" id="rail-settings"><span class="ico">⚙️</span><span>設定</span></button>
+      </div>
+
+      <!-- Center-Left 360° Hero Showcase Drag Stage -->
+      <div class="lobby-center-stage" id="lobby-drag-stage">
+        <div class="lobby-drag-pill" id="lobby-hero-label">⟳ 拖曳 360° 檢視 • 雷歐・炎翼 • 星辰七號</div>
+      </div>
+
+      <!-- Right Zone: Event Crest Banner + 3 Side-by-Side Large Cards -->
+      <div class="lobby-right-hub">
+        <div class="lobby-event-banner">
+          <div class="event-trophy">🏆</div>
+          <div class="event-title-en">SKY MAGIC FC</div>
+          <div class="event-title-zh">天際魔球盃</div>
+          <div class="event-season-tag">賽季 1 • 展開角逐</div>
+        </div>
+
+        <div class="lobby-cards-row">
+          <!-- Card 1: My Team -->
+          <button class="hub-big-card hub-card-team" id="card-my-team">
+            <div class="hub-card-title">我的球隊</div>
+            <div class="team-ovr-crest">
+              <span class="lbl">OVR</span>
+              <span class="val" id="lobby-card-ovr">92</span>
+            </div>
+            <div class="team-house-line">
+              <span class="team-house-mini" id="lobby-card-house-crest"></span>
+              <span id="lobby-card-house-name">熾焰學院首發</span>
+            </div>
+            <div class="team-4stat-row">
+              <div class="team-4stat-cell"><span class="k">速度</span><span class="v" id="lobby-stat-pac">94</span></div>
+              <div class="team-4stat-cell"><span class="k">射門</span><span class="v" id="lobby-stat-sho">90</span></div>
+              <div class="team-4stat-cell"><span class="k">傳球</span><span class="v" id="lobby-stat-pas">91</span></div>
+              <div class="team-4stat-cell"><span class="k">體能</span><span class="v" id="lobby-stat-phy">93</span></div>
+            </div>
+          </button>
+
+          <!-- Card 2: Start Match (PLAY) -->
+          <button class="hub-big-card hub-card-play" id="card-play">
+            <div class="play-emblem-art">
+              <svg viewBox="0 0 120 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M44 38C28 24 12 18 4 14C10 26 18 35 34 41Z" fill="url(#wingL)" stroke="#fff4be" stroke-width="1.4"/>
+                <path d="M56 38C72 24 88 18 96 14C90 26 82 35 66 41Z" fill="url(#wingR)" stroke="#fff4be" stroke-width="1.4"/>
+                <circle cx="50" cy="42" r="15" fill="url(#goldOrb)" stroke="#fff5c0" stroke-width="2"/>
+                <circle cx="88" cy="46" r="17" fill="url(#redBall)" stroke="#ffbfa8" stroke-width="1.6"/>
+                <path d="M75 38C82 44 92 44 101 38" stroke="rgba(255,220,180,0.45)" stroke-width="1.4"/>
+                <defs>
+                  <linearGradient id="wingL" x1="4" y1="14" x2="44" y2="41" gradientUnits="userSpaceOnUse"><stop stop-color="#fff9d6"/><stop offset="1" stop-color="#d49b28"/></linearGradient>
+                  <linearGradient id="wingR" x1="96" y1="14" x2="56" y2="41" gradientUnits="userSpaceOnUse"><stop stop-color="#fff9d6"/><stop offset="1" stop-color="#d49b28"/></linearGradient>
+                  <radialGradient id="goldOrb" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(45 36) rotate(45) scale(22)"><stop stop-color="#fff9d0"/><stop offset="0.55" stop-color="#f0b936"/><stop offset="1" stop-color="#8a5608"/></radialGradient>
+                  <radialGradient id="redBall" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(82 38) rotate(45) scale(24)"><stop stop-color="#d94e3f"/><stop offset="0.6" stop-color="#8c1d18"/><stop offset="1" stop-color="#3d0908"/></radialGradient>
+                </defs>
+              </svg>
+            </div>
+            <div>
+              <div class="hub-card-title">開始比賽</div>
+              <div class="hub-card-en">(PLAY)</div>
+              <div class="hub-card-sub">即刻開賽</div>
+            </div>
+            <div class="hub-cta-gold">PLAY ▶</div>
+          </button>
+
+          <!-- Card 3: Free Training -->
+          <button class="hub-big-card hub-card-training" id="card-training">
+            <div class="training-emblem-art">
+              <svg viewBox="0 0 100 76" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="36" r="13" stroke="#f0c966" stroke-width="2.6"/>
+                <line x1="24" y1="49" x2="24" y2="72" stroke="#f0c966" stroke-width="2.6"/>
+                <circle cx="48" cy="24" r="15" stroke="#f0c966" stroke-width="2.8"/>
+                <line x1="48" y1="39" x2="48" y2="72" stroke="#f0c966" stroke-width="2.8"/>
+                <circle cx="74" cy="38" r="14" stroke="#f0c966" stroke-width="2.6"/>
+                <circle cx="74" cy="38" r="8" stroke="#32f0df" stroke-width="2"/>
+                <circle cx="74" cy="38" r="3" fill="#ffe680"/>
+                <line x1="74" y1="52" x2="74" y2="72" stroke="#f0c966" stroke-width="2.6"/>
+              </svg>
+            </div>
+            <div>
+              <div class="hub-card-title">自由練習場</div>
+              <div class="hub-card-en">(TRAINING)</div>
+              <div class="hub-card-sub">技能與飛球訓練</div>
+            </div>
+            <div class="hub-cta-cyan">進入練習 ▶</div>
+          </button>
+        </div>
+
+        <!-- Official Tournament, Club Manager & Legends Hub Strip (2x2 Grid) -->
+        <div class="lobby-tournaments-row">
+          <button class="ow-tourney-card club" id="card-club" type="button">
+            <div class="ow-tc-left">
+              <div class="ow-tc-icon">👔</div>
+              <div class="ow-tc-info">
+                <div class="ow-tc-en">CLUB MANAGER • 俱樂部經理人</div>
+                <div class="ow-tc-zh">俱樂部經理人模式</div>
+                <div class="ow-tc-status" id="lobby-club-status">3-1-1 均衡陣型 • 尚未聘請教練</div>
+              </div>
+            </div>
+            <div class="ow-tc-arrow">CLUB ▶</div>
+          </button>
+
+          <button class="ow-tourney-card legends" id="card-legends" type="button">
+            <div class="ow-tc-left">
+              <div class="ow-tc-icon">⭐</div>
+              <div class="ow-tc-info">
+                <div class="ow-tc-en">LEGENDS • 傳奇球星</div>
+                <div class="ow-tc-zh">傳奇章節</div>
+                <div class="ow-tc-status" id="lobby-legends-status">已解鎖 0 / 3 位傳奇球星</div>
+              </div>
+            </div>
+            <div class="ow-tc-arrow">ICONS ▶</div>
+          </button>
+
+          <button class="ow-tourney-card worldcup" id="card-worldcup" type="button">
+            <div class="ow-tc-left">
+              <div class="ow-tc-icon">🌍</div>
+              <div class="ow-tc-info">
+                <div class="ow-tc-en">WORLD CUP • 8 強淘汰</div>
+                <div class="ow-tc-zh">世界盃淘汰賽</div>
+                <div class="ow-tc-status" id="lobby-wc-status">選擇國家隊・爭奪世界冠軍</div>
+              </div>
+            </div>
+            <div class="ow-tc-arrow">ENTER ▶</div>
+          </button>
+
+          <button class="ow-tourney-card housecup" id="card-housecup" type="button">
+            <div class="ow-tc-left">
+              <div class="ow-tc-icon">🏆</div>
+              <div class="ow-tc-info">
+                <div class="ow-tc-en">HOUSE CUP • 雙循環</div>
+                <div class="ow-tc-zh">學院盃賽季</div>
+                <div class="ow-tc-status" id="lobby-hc-status">第 1 / 6 輪・四大學院角逐</div>
+              </div>
+            </div>
+            <div class="ow-tc-arrow">SEASON ▶</div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Fixed Navigation Bar -->
+    <nav class="lobby-bottom-nav" id="lobby-bottom-nav">
+      <button class="bnav-tab active" data-bnav="none"><span class="ico">🏠</span><span>主頁</span></button>
+      <button class="bnav-tab" data-bnav="club"><span class="ico">👔</span><span>俱樂部</span></button>
+      <button class="bnav-tab" data-bnav="lineup"><span class="ico">👥</span><span>陣容</span></button>
+      <button class="bnav-tab" data-bnav="skills"><span class="ico">⚡</span><span>花式配置</span></button>
+      <button class="bnav-tab" data-bnav="brooms"><span class="ico">🧹</span><span>魔掃工坊</span></button>
+      <button class="bnav-tab" data-bnav="house"><span class="ico">🏛️</span><span>學院</span></button>
+    </nav>
+  </div>
+
+  <!-- ==================== LOBBY MODAL 1: MY TEAM & LINEUP (REF 2) ==================== -->
+  <div class="lobby-modal esports-full-modal" id="modal-lineup">
+    <div class="esports-topbar">
+      <div class="esports-topbar-left">
+        <button class="esports-back-btn" id="btn-lineup-back" aria-label="返回主頁">‹</button>
+        <h2 class="esports-page-title">我的球隊</h2>
+        <span class="esports-brand-pill">🏆 SKY MAGIC FC</span>
+      </div>
+      <div class="esports-topbar-right">
+        <span class="currency-pill cyan" id="lineup-starlight-pts">✨ 600</span>
+        <button class="lobby-icon-btn" id="btn-lineup-to-brooms" title="掃帚庫">🧹</button>
+        <button class="lobby-icon-btn" id="btn-lineup-to-settings" title="設定">⚙️</button>
+      </div>
+    </div>
+
+    <div class="lineup-3col-body">
+      <!-- Left: House Crest, Team OVR, Formation & Quick Actions -->
+      <div class="glass-col-card">
+        <div class="lineup-crest-ovr-row">
+          <div class="lineup-house-crest-lg" id="lineup-house-crest"></div>
+          <div class="lineup-ovr-shield-lg">
+            <span class="lbl">OVR</span>
+            <span class="val" id="lineup-team-ovr">92</span>
+          </div>
+        </div>
+        <div class="lineup-stars-row">★★★★★</div>
+        <div class="lineup-house-heading" id="lineup-house-title">熾焰學院 (IGNIS)</div>
+        <div class="lineup-formation-tag" id="lineup-formation-tag">🏟️ 3-1-1 均衡陣型</div>
+
+        <div class="lineup-quick-btns">
+          <button class="lineup-action-btn" id="btn-lineup-plan">
+            <span class="ico">📋</span><span>比賽計劃</span><span class="lineup-tactic-badge" id="lineup-tactic-label">平衡</span>
+          </button>
+          <button class="lineup-action-btn" id="btn-lineup-auto">
+            <span class="ico">🔄</span><span>自動編隊</span>
+          </button>
+          <button class="lineup-action-btn" id="btn-lineup-subs">
+            <span class="ico">👥</span><span>替補球員</span>
+          </button>
+          <button class="lineup-action-btn" id="btn-lineup-edit">
+            <span class="ico">✏️</span><span>球隊編輯</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Center: Top-Down Oval Pitch with 5 Glowing Player Cards & Green Chemistry Lines -->
+      <div class="lineup-pitch-wrap">
+        <div class="pitch-oval-board" id="lineup-pitch-board">
+          <svg class="pitch-svg-overlay" viewBox="0 0 400 380" preserveAspectRatio="none">
+            <!-- Pitch lines -->
+            <ellipse cx="200" cy="190" rx="188" ry="178" fill="none" stroke="rgba(210,255,220,0.45)" stroke-width="2"/>
+            <line x1="22" y1="190" x2="378" y2="190" stroke="rgba(210,255,220,0.4)" stroke-width="1.8"/>
+            <circle cx="200" cy="190" r="38" fill="none" stroke="rgba(210,255,220,0.4)" stroke-width="1.8"/>
+            <rect x="128" y="302" width="144" height="58" fill="none" stroke="rgba(210,255,220,0.4)" stroke-width="1.6"/>
+            <rect x="128" y="20" width="144" height="58" fill="none" stroke="rgba(210,255,220,0.35)" stroke-width="1.6"/>
+            <!-- 3 Golden Goal Hoops at bottom -->
+            <circle cx="144" cy="348" r="10" fill="none" stroke="#f0c966" stroke-width="2.4"/>
+            <circle cx="200" cy="340" r="12" fill="none" stroke="#f0c966" stroke-width="2.6"/>
+            <circle cx="256" cy="348" r="10" fill="none" stroke="#f0c966" stroke-width="2.4"/>
+            <!-- Green Chemistry Lines connecting LW(88,108), ST(200,76), RW(312,108), STH(200,200), GK(200,312) -->
+            <g stroke="#39ff96" stroke-width="3.2" stroke-linecap="round" opacity="0.88">
+              <line x1="88" y1="108" x2="200" y2="76"/>
+              <line x1="312" y1="108" x2="200" y2="76"/>
+              <line x1="88" y1="108" x2="200" y2="200"/>
+              <line x1="312" y1="108" x2="200" y2="200"/>
+              <line x1="200" y1="76" x2="200" y2="200"/>
+              <line x1="200" y1="200" x2="200" y2="312"/>
+            </g>
+          </svg>
+          <div id="lineup-pitch-slots"></div>
+        </div>
+      </div>
+
+      <!-- Right: Detailed Player Stats Panel -->
+      <div class="glass-col-card" id="lineup-detail-panel"></div>
+    </div>
+
+    <!-- Bench Swap Popover -->
+    <div class="lineup-bench-overlay" id="lineup-bench-overlay">
+      <div class="lineup-bench-card">
+        <div class="modal-header">
+          <h3 class="modal-title" id="roster-slot-title">替換球員 <span class="en">SWAP ROSTER</span></h3>
+          <button class="lobby-icon-btn" id="btn-bench-close">✕ 關閉</button>
+        </div>
+        <div class="roster-grid" id="lineup-roster-strip"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOBBY MODAL 2: SKILL MOVES CONFIGURATION (REF 3) ==================== -->
+  <div class="lobby-modal esports-full-modal" id="modal-skills">
+    <div class="esports-topbar">
+      <div class="esports-topbar-left">
+        <button class="esports-back-btn" id="btn-skills-back" aria-label="返回主頁">‹</button>
+        <span style="font-size:15px;font-weight:800;color:#e6fafb;">球隊編輯</span>
+        <span class="esports-brand-pill">🏆 SKY MAGIC FC</span>
+      </div>
+      <div class="esports-topbar-center">花式動作配置</div>
+      <div class="esports-topbar-right">
+        <div class="lobby-top-ovr-shield" style="width:38px;height:38px;">
+          <span class="lbl">OVR</span>
+          <span class="num" id="skills-ovr-num" style="font-size:14px;">92</span>
+        </div>
+        <button class="lobby-icon-btn" id="btn-skills-to-settings" title="設定">⚙️</button>
+      </div>
+    </div>
+
+    <!-- Top Half: 3-Column Layout -->
+    <div class="skills-top-3col">
+      <!-- Left: Selected Skill Info & Swap / Try Buttons -->
+      <div class="glass-col-card" id="skills-selected-info"></div>
+
+      <!-- Center: Live 3D Aerial Skill Preview Window -->
+      <div class="skills-preview-frame" id="skills-drag-stage">
+        <button class="preview-play-trigger" id="btn-skill-center-play" type="button">
+          <div class="preview-play-circle">▶</div>
+          <div class="preview-play-pill" id="skill-preview-banner">點擊觀看示範</div>
+        </button>
+      </div>
+
+      <!-- Right: Sprint & Skill 4-Direction Swipe Binding Diagram -->
+      <div class="glass-col-card">
+        <div class="skill-info-head">
+          <span>衝刺 &amp; 技能</span>
+          <span style="font-family:var(--font-display);font-size:10px;color:#32f0df;">SPRINT &amp; SKILL</span>
+        </div>
+        <div class="sprint-diagram-box" id="skills-diagram-box">
+          <button class="diag-dir-btn d-up" data-dir="up"></button>
+          <button class="diag-dir-btn d-left" data-dir="left"></button>
+          <div class="sprint-hub-ring">
+            <span class="zh">衝刺 / 花式</span>
+            <span class="en">SPRINT &amp; SKILL</span>
+          </div>
+          <button class="diag-dir-btn d-right" data-dir="right"></button>
+          <button class="diag-dir-btn d-down" data-dir="down"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Half: 4 Equipped Skill Move Cards -->
+    <div class="skills-equipped-section">
+      <div class="skills-eq-head" id="skills-equipped-heading">已裝備花式動作 (4 / 4)</div>
+      <div class="skills-4cards-row" id="skills-equipped-cards"></div>
+    </div>
+
+    <!-- Sub-Navigation Bar -->
+    <div class="skills-bottom-subnav">
+      <button class="skills-subnav-btn" id="subnav-skills-house">角色</button>
+      <button class="skills-subnav-btn active">花式動作</button>
+      <button class="skills-subnav-btn" id="subnav-skills-lineup">陣容</button>
+    </div>
+
+    <!-- Skill Replacement Picker Modal -->
+    <div class="lineup-bench-overlay" id="skill-picker-overlay">
+      <div class="lineup-bench-card">
+        <div class="modal-header">
+          <h3 class="modal-title" id="skill-picker-title">更換花式動作 <span class="en">SELECT SKILL</span></h3>
+          <button class="lobby-icon-btn" id="btn-skill-picker-close">✕ 關閉</button>
+        </div>
+        <div class="skill-picker-grid" id="skill-picker-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOBBY MODAL 3: 360 WARDROBE & BROOM VAULT ==================== -->
+  <div class="lobby-modal drawer" id="modal-brooms">
+    <div class="drawer-3d-stage" id="broom-drag-stage">
+      <button class="lobby-icon-btn" id="btn-brooms-back">← 返回大廳</button>
+      <div class="drawer-drag-hint" id="vault-preview-caption">⟳ 拖曳左側畫面可 360° 旋轉檢視球員法袍與魔掃細節</div>
+    </div>
+    <div class="drawer-panel">
+      <div class="modal-header">
+        <h3 class="modal-title">魔掃工坊 <span class="en">WORKSHOP</span></h3>
+        <div class="vault-header-right">
+          <span class="currency-pill gold" id="vault-coins-pill" style="padding:3px 9px;font-size:11.5px;">🪙 12,500 金幣</span>
+          <span class="starlight-pill" id="vault-starlight-pts">✨ 600</span>
+          <span class="fc-badge" id="vault-selected-ovr">OVR 88</span>
+        </div>
+      </div>
+      <div class="vault-tabs" id="vault-tabs" style="flex-wrap:wrap;">
+        <button class="vault-tab-btn active" data-tab="model">型號</button>
+        <button class="vault-tab-btn" data-tab="trail">硬光尾跡</button>
+        <button class="vault-tab-btn" data-tab="goalvfx">入球光環</button>
+        <button class="vault-tab-btn" data-tab="wood">木質</button>
+        <button class="vault-tab-btn" data-tab="tail">尾羽</button>
+        <button class="vault-tab-btn" data-tab="rune">銘文</button>
+        <button class="vault-tab-btn" data-tab="robe">法袍</button>
+        <button class="vault-tab-btn" data-tab="crest">徽章</button>
+      </div>
+      <div class="vault-house-bar" id="vault-house-bar"></div>
+      <div class="broom-vault-list" id="vault-broom-list"></div>
+      <div class="vault-detail-box">
+        <div class="vault-trait" id="vault-broom-trait"></div>
+        <div class="broom-stats" id="vault-broom-stats"></div>
+      </div>
+      <div class="vault-actions-row">
+        <button class="vault-equip-btn" id="btn-vault-equip">裝備此掃帚</button>
+        <button class="vault-unlock-all-btn" id="btn-vault-unlock-all" title="立即解鎖所有魔掃外觀與學院徽章">🔓 全解鎖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOBBY MODAL 4: HOUSE & APPEARANCE ==================== -->
+  <div class="lobby-modal drawer" id="modal-house">
+    <div class="drawer-3d-stage" id="house-drag-stage">
+      <button class="lobby-icon-btn" id="btn-house-back">← 返回大廳</button>
+      <div class="drawer-drag-hint">✨ 切換學院與長袍等級，背景 3D 球員與球場隊旗即時更新</div>
+    </div>
+    <div class="drawer-panel">
+      <div class="modal-header">
+        <h3 class="modal-title">學院與外觀 <span class="en">HOUSE</span></h3>
+      </div>
+      <div class="house-switch-list" id="house-switch-list"></div>
+      <div style="font-size:12px;color:#bfe8ff;font-weight:700;margin-top:4px;">快速切換長袍等級</div>
+      <div class="house-robe-quick" id="house-robe-quick"></div>
+    </div>
+  </div>
+
+  <!-- ==================== LOBBY MODAL: CONTROLS GUIDE ==================== -->
+  <div class="lobby-modal centered" id="modal-controls">
+    <div class="center-modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">操作指南 <span class="en">CONTROLS</span></h3>
+        <button class="lobby-icon-btn" id="btn-controls-close">✕ 關閉</button>
+      </div>
+      <div class="controls-guide-grid">
+        <div class="guide-item">
+          <h4>🕹️ 360° 飛行轉向</h4>
+          <p>左下虛擬搖桿（鍵盤 WASD / 方向鍵）控制「望邊飛邊」、爬升與俯衝。高空俯衝可獲得重力加速！</p>
+        </div>
+        <div class="guide-item">
+          <h4>⚡ Power Shot &amp; Finesse 搓射</h4>
+          <p>按住射門掣蓄力（鍵盤 J）；<strong>向右滑動</strong>觸發 <strong>Power Shot</strong> 大力抽射（U），<strong>向下滑動</strong>施展 <strong>Finesse Shot</strong> 弧線搓射（I）。</p>
+        </div>
+        <div class="guide-item">
+          <h4>🎯 雙擊精準傳球</h4>
+          <p>點擊傳球掣普通傳球，<strong>雙擊傳球掣</strong>送出高速精準直傳並自動切換控制接球隊友（鍵盤 K / Q 切人）。</p>
+        </div>
+        <div class="guide-item">
+          <h4>🌀 空中花式過人（衝刺 / 花式掣）</h4>
+          <p>按住全速衝刺（Shift）；<strong>左右滑動</strong>桶滾閃避（Space）、<strong>上滑</strong>倒掛滑行（Z）、<strong>下滑</strong>急墜假動作（X）、<strong>雙擊</strong> 360° 螺旋甩尾（C）！懸停煞停鍵（H）。</p>
+        </div>
+        <div class="guide-item">
+          <h4>🎥 Camera 1–4 視角切換</h4>
+          <p>點擊右上 CAM 1–4（鍵盤 1–4）即時切換：CAM 1 第三人稱追尾、CAM 2 FC 經典 TV 轉播、CAM 3 高空戰術、CAM 4 動態電影追蹤。</p>
+        </div>
+        <div class="guide-item">
+          <h4>✨ 追星手 &amp; 捕獲星輝球</h4>
+          <p>點擊「切換追星手」（E）高空追擊金色星輝球，靠近後點擊「抓取星輝球」（F）狂奪 +150 分！</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOBBY MODAL: GAME SETTINGS (REF 4) ==================== -->
+  <div class="lobby-modal esports-full-modal" id="modal-settings">
+    <div class="esports-topbar">
+      <div class="esports-topbar-left">
+        <button class="esports-back-btn" id="btn-settings-back" aria-label="返回主頁">‹</button>
+        <h2 class="esports-page-title">遊戲設定</h2>
+        <span class="esports-brand-pill">🏆 SKY MAGIC FC • GAME SETTINGS</span>
+      </div>
+      <div class="esports-topbar-right">
+        <button class="lobby-icon-btn" id="btn-settings-sfx-quick" title="快速靜音">🔊</button>
+        <span class="currency-pill">ACE_RIDER / LV.25</span>
+        <button class="esports-back-btn" id="btn-settings-close" aria-label="關閉設定">✕</button>
+      </div>
+    </div>
+
+    <div class="settings-2col-body">
+      <!-- Left: 4 Glowing Category Tabs -->
+      <div class="settings-sidebar" id="settings-sidebar">
+        <button class="settings-cat-btn active" data-stab="controls"><span class="ico">🧹</span><span>操控與飛行</span></button>
+        <button class="settings-cat-btn" data-stab="graphics"><span class="ico">✨</span><span>畫面與特效</span></button>
+        <button class="settings-cat-btn" data-stab="camera"><span class="ico">🎥</span><span>鏡頭設定</span></button>
+        <button class="settings-cat-btn" data-stab="audio"><span class="ico">🔊</span><span>音效與旁述</span></button>
+      </div>
+
+      <!-- Right: Main Glassmorphism Settings Panel -->
+      <div class="settings-main-panel" id="settings-main-panel"></div>
+    </div>
+
+    <!-- Bottom-Right Footer: Reset & Apply -->
+    <div class="settings-footer">
+      <button class="btn-settings-reset" id="btn-settings-reset">恢復預設</button>
+      <button class="btn-settings-apply" id="btn-settings-apply">套用設定</button>
+    </div>
+  </div>
+
+  <!-- ==================== LOBBY MODAL 5: WORLD CUP KNOCKOUT TOURNAMENT ==================== -->
+  <div class="lobby-modal esports-full-modal" id="modal-worldcup">
+    <div class="esports-topbar">
+      <div class="esports-topbar-left">
+        <button class="esports-back-btn" id="btn-worldcup-back" aria-label="返回主頁">‹</button>
+        <h2 class="esports-page-title">世界盃淘汰賽</h2>
+        <span class="esports-brand-pill" id="wc-stage-pill">🌍 WORLD CUP • 8 強淘汰賽</span>
+      </div>
+      <div class="esports-topbar-right">
+        <span class="currency-pill gold" id="wc-galleons-pill">🪙 12,500 金幣</span>
+        <button class="lobby-icon-btn" id="btn-wc-reset" title="重置世界盃賽程">↺ 新賽程</button>
+      </div>
+    </div>
+    <div class="tourney-body" id="worldcup-body"></div>
+  </div>
+
+  <!-- ==================== LOBBY MODAL 6: HOUSE CUP SEASON ==================== -->
+  <div class="lobby-modal esports-full-modal" id="modal-housecup">
+    <div class="esports-topbar">
+      <div class="esports-topbar-left">
+        <button class="esports-back-btn" id="btn-housecup-back" aria-label="返回主頁">‹</button>
+        <h2 class="esports-page-title">學院盃賽季</h2>
+        <span class="esports-brand-pill" id="hc-round-pill">🏆 HOUSE CUP • 第 1 / 6 輪</span>
+      </div>
+      <div class="esports-topbar-right">
+        <span class="currency-pill gold" id="hc-galleons-pill">🪙 12,500 金幣</span>
+        <button class="lobby-icon-btn" id="btn-hc-reset" title="開啟新學院盃賽季">↺ 新賽季</button>
+      </div>
+    </div>
+    <div class="tourney-body" id="housecup-body"></div>
+  </div>
+
+  <!-- ==================== LOBBY MODAL 7: LEGENDS EVENT HUB ==================== -->
+  <div class="lobby-modal esports-full-modal" id="modal-legends">
+    <div class="esports-topbar">
+      <div class="esports-topbar-left">
+        <button class="esports-back-btn" id="btn-legends-back" aria-label="返回主頁">‹</button>
+        <h2 class="esports-page-title">傳奇球星章節</h2>
+        <span class="esports-brand-pill" id="legends-progress-pill">⭐ LEGENDS • 0 / 3 已解鎖</span>
+      </div>
+      <div class="esports-topbar-right">
+        <span class="currency-pill gold" id="legends-coins-pill">🪙 12,500 金幣</span>
+      </div>
+    </div>
+    <div class="tourney-body" id="legends-body"></div>
+  </div>
+
+  <!-- ==================== LOBBY MODAL 8: CLUB MANAGER MODE ==================== -->
+  <div class="lobby-modal esports-full-modal" id="modal-club">
+    <div class="esports-topbar">
+      <div class="esports-topbar-left">
+        <button class="esports-back-btn" id="btn-club-back" aria-label="返回主頁">‹</button>
+        <h2 class="esports-page-title">俱樂部經理人</h2>
+        <span class="esports-brand-pill" id="club-status-pill">👔 CLUB MANAGER • OVR 92</span>
+      </div>
+      <div class="esports-topbar-right">
+        <span class="currency-pill gold" id="club-coins-pill">🪙 12,500 金幣</span>
+        <button class="lobby-icon-btn" id="btn-club-to-lineup" title="前往陣容編排">👥 陣容</button>
+      </div>
+    </div>
+    <div class="club-tabs-bar" id="club-tabs-bar">
+      <button class="club-tab-btn active" data-club-tab="coaches" type="button">🎓 教練招募 <span class="en">COACHES</span></button>
+      <button class="club-tab-btn" data-club-tab="tactics" type="button">📐 戰術陣型 <span class="en">TACTICS</span></button>
+      <button class="club-tab-btn" data-club-tab="conditioning" type="button">💚 體力與恢復 <span class="en">FITNESS</span></button>
+      <button class="club-tab-btn" data-club-tab="transfers" type="button">💼 轉會市場 <span class="en">TRANSFERS</span></button>
+    </div>
+    <div class="tourney-body" id="club-body"></div>
+  </div>
+
+  <!-- Pre-Match Customization Setup Overlay -->
+  <div id="title-overlay" style="display:none;">
+    <div class="title-header">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="lobby-icon-btn" id="btn-setup-back">← 返回大廳</button>
+        <div>
+          <h1 class="brand-title">賽前設定</h1>
+          <div class="brand-sub">SKY MAGIC FC • PRE-MATCH SETUP</div>
+        </div>
+      </div>
+      <button class="util-btn" id="btn-title-mute">🔊 音效開啟</button>
+    </div>
+
+    <div class="setup-grid">
+      <!-- Houses -->
+      <div class="setup-panel">
+        <h3>學院對決 <span>玩家 / 對手</span></h3>
+        <div style="font-size:11px;color:#9eb4d4;margin-bottom:4px;">代表學院</div>
+        <div class="choice-row" id="pick-home-house"></div>
+        <div style="font-size:11px;color:#9eb4d4;margin:7px 0 4px;">對手學院</div>
+        <div class="choice-row" id="pick-away-house"></div>
+      </div>
+
+      <!-- Brooms -->
+      <div class="setup-panel">
+        <h3>魔掃選擇 <span id="broom-type-tag">平衡型</span></h3>
+        <div class="choice-row" id="pick-broom"></div>
+        <div class="broom-stats" id="broom-stats-view"></div>
+      </div>
+
+      <!-- Time, Weather, Difficulty -->
+      <div class="setup-panel">
+        <h3>賽事環境與難度</h3>
+        <div style="font-size:11px;color:#9eb4d4;margin-bottom:4px;">時間</div>
+        <div class="choice-row three" id="pick-time"></div>
+        <div style="font-size:11px;color:#9eb4d4;margin:7px 0 4px;">天氣</div>
+        <div class="choice-row three" id="pick-weather"></div>
+        <div style="font-size:11px;color:#9eb4d4;margin:7px 0 4px;">難度</div>
+        <div class="choice-row three" id="pick-diff"></div>
+      </div>
+    </div>
+
+    <div class="title-footer">
+      <div class="controls-hint" id="controls-hint-text">
+        觸控：左下搖桿飛行・右下衝刺/花式(四向滑動/雙擊)・射門・傳球(PASS/CALL/SWITCH)・懸停 | 鍵盤：WASD/方向鍵 轉向・Shift 衝刺・Space 桶滾・H 懸停・J 射門・S / E / K 傳球/要球/換人
+      </div>
+      <button id="btn-start-match" data-start="true" aria-label="Start Match 開始比賽">開始比賽</button>
+    </div>
+  </div>
+
+  <!-- Match Result Overlay -->
+  <div id="result-overlay">
+    <div class="result-card">
+      <div id="result-tournament-badge">🏆 世界盃 8 強賽</div>
+      <h2 class="result-title" id="result-title">比賽結束</h2>
+      <div class="result-score" id="result-score">IGN 160 - 30 AQR</div>
+      <div id="result-galleons-reward">🪙 獲得賽事獎勵：+500 金幣</div>
+      <div class="result-desc" id="result-desc">成功捕獲星輝球，鎖定勝局！</div>
+      <div class="result-btns">
+        <button class="pen-btn gold" id="btn-result-tournament" style="display:none;">查看賽程晉級 ▶</button>
+        <button class="pen-btn gold" id="btn-rematch">再戰一場</button>
+        <button class="pen-btn" id="btn-back-setup">返回主頁大廳</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
